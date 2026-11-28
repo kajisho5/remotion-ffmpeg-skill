@@ -882,6 +882,62 @@ class StylesAndLayers(unittest.TestCase):
                 shots[style] = sha256(Path(res["outputs"][0]))
         self.assertEqual(len(set(shots.values())), len(shots), "two styles drew the same picture")
 
+    def test_pipeline_passes_layers_to_render(self):
+        proj = self.tmp / "proj_pl"
+        script("init", proj)      # not installed: the draw step fails before Remotion, which is enough to see its command
+        argv = ["--blank", "8", "--size", "640x360", "--captions", self.tmp / "cues.srt", "--project", proj,
+                "--comp", "Emphasis"]
+        code, res = script("pipeline", *argv, "--layers", "--out-dir", self.tmp / "pl_cmd")
+        self.assertNotEqual(code, 0)
+        self.assertEqual([s["step"] for s in res["steps"]], ["measure", "draw"])
+        self.assertIn("--layers", res["steps"][1]["command"])
+        code, res = script("pipeline", *argv, "--out-dir", self.tmp / "pl_cmd2")
+        self.assertNotIn("--layers", res["steps"][1]["command"])
+
+    @unittest.skipUnless(PROJECT, "set RFS_PROJECT to an installed project for real renders")
+    def test_real_pipeline_layers_equal_render_layers(self):
+        opts = self.tmp / "pl.json"
+        opts.write_text(json.dumps({"background": "#203040",
+                                    "bubbles": [{"text": "Hello there", "start": 1, "end": 3}]}), encoding="utf-8")
+        common = ["--project", PROJECT, "--comp", "Emphasis", "--options", opts]
+        out = self.tmp / "pl_pipe"
+        code, res = script("pipeline", "--blank", "8", "--size", "640x360", "--captions", self.tmp / "cues.srt",
+                           *common, "--layers", "--out-dir", out)
+        self.assertEqual(code, 0, res)
+        self.assertEqual(_contract.missing_output_keys("pipeline", res), [])
+        hand = self.tmp / "pl_hand"
+        hand.mkdir()
+        tl = hand / "blank.timeline.json"
+        code, r2 = script("analyze", "--blank", "8", "--size", "640x360", "--captions", self.tmp / "cues.srt", "-o", tl)
+        self.assertEqual(code, 0, r2)
+        mine = hand / "blank_Emphasis.mp4"
+        code, r3 = script("render", "--project", PROJECT, "--comp", "Emphasis", "--timeline", tl, "--options", opts,
+                          "-o", mine, "--layers")
+        self.assertEqual(code, 0, r3)
+        self.assertEqual(framemd5(Path(res["render"])), framemd5(mine))
+        names = lambda r: [Path(f).name for f in r["files"]]
+        self.assertEqual(names(res["layers"]), names(r3["layers"]))
+        self.assertGreaterEqual(len(res["layers"]["files"]), 2)
+        for a_, b_ in zip(res["layers"]["files"], r3["layers"]["files"]):
+            self.assertEqual(framemd5(Path(a_)), framemd5(Path(b_)))
+
+        def manifest(path, root):
+            text = Path(path).read_text(encoding="utf-8").replace(str(root), "ROOT")
+            return json.loads(text)
+        self.assertEqual(manifest(res["layers"]["manifest"], out), manifest(r3["layers"]["manifest"], hand))
+        # without --layers the result says so and writes no layer files
+        out2 = self.tmp / "pl_plain"
+        code, res = script("pipeline", "--blank", "2", "--size", "320x180", "--project", PROJECT, "--comp", "Captioned",
+                           "--out-dir", out2, "--fast")
+        self.assertEqual(code, 0, res)
+        self.assertIsNone(res["layers"])
+        self.assertEqual(list(out2.glob("*.layers*")), [])
+        # render.py's refusals arrive as a failed draw step
+        code, res = script("pipeline", "--blank", "2", "--size", "320x180", "--project", PROJECT, "--comp", "Jumpcut",
+                           "--layers", "--out-dir", self.tmp / "pl_refuse")
+        self.assertEqual((code, res.get("kind")), (2, "input"), res)
+        self.assertIn("--layers splits the graphic groups", res["error"])
+
     @unittest.skipUnless(PROJECT, "set RFS_PROJECT to an installed project for real renders")
     def test_real_layers_composite_back_to_the_render(self):
         opts = self.tmp / "emph.json"

@@ -152,6 +152,7 @@ OUTPUTS: Dict[str, Dict[str, Dict[str, str]]] = {
     },
     "pipeline": {
         "result": {"timeline": "str", "render": "str", "deliverable": "str|null", "look": "str|null",
+                   "layers": "null|{manifest, files} (--layers: the layers@1 manifest and the ProRes 4444 files)",
                    "verified": "bool", "warnings": "list[str]", "steps": "list[{step, status, output, command}]"},
         "dry_run": {"steps": "list[{step, status, output, command}]"},
     },
