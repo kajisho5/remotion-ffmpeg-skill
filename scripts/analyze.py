@@ -542,6 +542,15 @@ def read_text_inputs(a: argparse.Namespace) -> Tuple[List[Dict[str, Any]], List[
     return captions, words, transcript, emphasis, emphasis_warnings
 
 
+def build_join_args(inputs: List[Path], joined: Path, transition: str, duration: float, overwrite: bool) -> List[str]:
+    """ffmpeg-skill join.py arguments. --duration is a transition's length: ffmpeg-skill 4.26+ refuses it with
+    --transition none (4.25 and earlier ignored it), so it is passed only with a real transition."""
+    args = [*map(str, inputs), "-o", str(joined), "--transition", transition]
+    if transition != "none":
+        args += ["--duration", str(duration)]
+    return args + (["--overwrite"] if overwrite else [])
+
+
 def main() -> None:
     a = parse_with_blank(build_parser())
     apply_common(a)
@@ -567,8 +576,7 @@ def main() -> None:
 
     captions, words, transcript, emphasis, emphasis_warnings = read_text_inputs(a)
 
-    join_args = [*map(str, inputs), "-o", str(joined), "--transition", a.join_transition,
-                 "--duration", str(a.join_duration)] + (["--overwrite"] if STATE.overwrite else [])
+    join_args = build_join_args(inputs, joined, a.join_transition, a.join_duration, STATE.overwrite)
     plan = ([shell_join(ffskill_cmd("join", join_args))] if len(inputs) > 1 else []) + \
         [shell_join(ffskill_cmd("probe", [str(joined if len(inputs) > 1 else src)]))]
     if STATE.dry_run:
