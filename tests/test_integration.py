@@ -221,6 +221,58 @@ class Analyze(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout[-2000:] + proc.stderr[-4000:])
         self.assertTrue(json.loads(proc.stdout)["verified"])
 
+    def test_pipeline_passes_words_and_emphasis_to_analyze(self):
+        efile = self.tmp / "pipe.emphasis.json"
+        efile.write_text(json.dumps(self.EMPHASIS, ensure_ascii=False), encoding="utf-8")
+        proj = self.tmp / "proj_pipe"
+        script("init", proj)
+        code, res = script("pipeline", self.src, "--project", proj, "--comp", "Emphasis", "--words", TRANSCRIPT,
+                           "--emphasis", efile, "--emphasis-auto", "numbers", "--out-dir", self.tmp / "pipe_dry",
+                           "--dry-run")
+        self.assertEqual(code, 0, res)
+        cmd = res["steps"][0]["command"]
+        for flag in ("--words", "--emphasis", "--emphasis-auto"):
+            self.assertIn(flag, cmd)
+        # nothing given: the measure command is what it was before the flags existed
+        code, res = script("pipeline", self.src, "--project", proj, "--comp", "Captioned", "--out-dir",
+                           self.tmp / "pipe_dry2", "--dry-run")
+        self.assertEqual(code, 0, res)
+        for flag in ("--words", "--emphasis"):
+            self.assertNotIn(flag, res["steps"][0]["command"])
+
+    def test_pipeline_refuses_emphasis_without_words_at_the_measure_step(self):
+        efile = self.tmp / "pipe_nw.emphasis.json"
+        efile.write_text(json.dumps(["first"]), encoding="utf-8")
+        code, res = script("pipeline", self.src, "--project", self.tmp, "--comp", "Emphasis", "--emphasis", efile,
+                           "--out-dir", self.tmp / "pipe_nw")
+        self.assertEqual((code, res.get("kind")), (2, "input"), res)
+        self.assertEqual(res["failed_step"]["status"], "failed")
+        self.assertEqual(res["steps"][0]["step"], "measure")
+        self.assertIn("need --words", res["error"])
+
+    @unittest.skipUnless(PROJECT, "set RFS_PROJECT to an installed project for real renders")
+    def test_real_pipeline_emphasis_equals_analyze_then_render(self):
+        efile = self.tmp / "eq.emphasis.json"
+        efile.write_text(json.dumps(self.EMPHASIS, ensure_ascii=False), encoding="utf-8")
+        flags = ["--words", TRANSCRIPT, "--emphasis", efile, "--emphasis-auto", "numbers"]
+        out = self.tmp / "eq_pipe"
+        code, res = script("pipeline", self.src, "--project", PROJECT, "--comp", "Emphasis", *flags,
+                           "--out-dir", out, "--fast")
+        self.assertEqual(code, 0, res)
+        by_hand = self.tmp / "eq_hand"
+        by_hand.mkdir()
+        tl = by_hand / "fixture.timeline.json"
+        code, res2 = script("analyze", self.src, *flags, "-o", tl)
+        self.assertEqual(code, 0, res2)
+        mine = by_hand / "fixture_Emphasis.mp4"
+        code, res3 = script("render", "--project", PROJECT, "--comp", "Emphasis", "--timeline", tl, "-o", mine,
+                            "--fast", "--no-look")
+        self.assertEqual(code, 0, res3)
+        self.assertEqual(Path(res["timeline"]).read_bytes(), tl.read_bytes())
+        self.assertEqual(framemd5(Path(res["render"])), framemd5(mine))
+        self.assertEqual(audio_md5(Path(res["render"])), audio_md5(mine))
+        self.assertEqual(sha256(Path(res["render"])), sha256(mine))
+
     def test_transcript_words_with_srt_cues(self):
         tl = self.tmp / "transcript_srt.timeline.json"
         code, res = script("analyze", self.src, "--captions", self.tmp / "cues.srt", "--words", TRANSCRIPT,
