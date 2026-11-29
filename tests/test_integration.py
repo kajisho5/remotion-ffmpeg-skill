@@ -974,7 +974,9 @@ class StylesAndLayers(unittest.TestCase):
             self.assertEqual(framemd5(Path(a_)), framemd5(Path(b_)))
 
         def manifest(path, root):
-            text = Path(path).read_text(encoding="utf-8").replace(str(root), "ROOT")
+            text = Path(path).read_text(encoding="utf-8")
+            # a Windows path is stored JSON-escaped (D:\\a\\...), so replace both spellings
+            text = text.replace(json.dumps(str(root))[1:-1], "ROOT").replace(str(root), "ROOT")
             return json.loads(text)
         self.assertEqual(manifest(res["layers"]["manifest"], out), manifest(r3["layers"]["manifest"], hand))
         # without --layers the result says so and writes no layer files
