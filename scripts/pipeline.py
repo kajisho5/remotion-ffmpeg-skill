@@ -60,6 +60,10 @@ def build_parser() -> argparse.ArgumentParser:
                         "with ffmpeg-skill first (analyze.py --conform; the copy goes in --out-dir) and drawn on; "
                         "without it such a source is refused")
     p.add_argument("--fast", action="store_true", help="preview-quality render")
+    p.add_argument("--layers", action="store_true",
+                   help="also write each graphic group as its own transparent ProRes 4444 .mov, full frame, in "
+                        "<render>.layers/ with a manifest <render>.layers.json (render.py --layers: Captioned, "
+                        "Karaoke, Titled, Emphasis, KineticType); the delivered file is still the composite")
     p.add_argument("--aspect", choices=["source", *ASPECTS],
                    help="output shape (default: the shape the --platform template delivers, else the source's)")
     p.add_argument("--width", type=int, help="output width in px")
@@ -140,6 +144,8 @@ def main() -> None:
         r_args += ["--options", a.options]
     if a.fast:
         r_args.append("--fast")
+    if a.layers:
+        r_args.append("--layers")
     # Draw in the shape the delivery template will produce: a 16:9 render pushed through the Reels
     # template would be centre-cropped to 9:16 and lose the edges of every caption.
     aspect = a.aspect or platform_aspect(a.platform)
@@ -165,9 +171,12 @@ def main() -> None:
     if delivered:
         lines.append(f"deliver: {Path(delivered.get('checked') or '').name} "
                      f"({'PASS' if delivered.get('verified') else 'FAIL'}, warnings: {', '.join(delivered.get('warnings') or []) or 'none'})")
+    layers = rendered.get("layers")
+    if layers:
+        lines.append(f"layers:  {len(layers.get('files') or [])} file(s), manifest {Path(layers['manifest']).name}")
     lines.append(f"Look: {look}" if look else "Look: not generated")
     emit({"output": final, "timeline": str(tl), "render": rendered.get("output"),
-          "deliverable": (delivered or {}).get("output"), "look": look, "verified": True,
+          "deliverable": (delivered or {}).get("output"), "look": look, "layers": layers, "verified": True,
           "warnings": analysis.get("warnings", []), "steps": steps}, "\n".join(lines))
 
 

@@ -208,12 +208,13 @@ analyze -> render -> deliver in one call, stopping at the first failed step.
 | `--music` | string |  | with --blank: music under it, measured for peaks and --beats |
 | `--conform` | boolean |  | a variable-frame-rate or HDR source is made into a constant-frame-rate, SDR BT.709 copy with ffmpeg-skill first (analyze.py --conform; the copy goes in --out-dir) and drawn on; without it such a source is refused |
 | `--fast` | boolean |  | preview-quality render |
+| `--layers` | boolean |  | also write each graphic group as its own transparent ProRes 4444 .mov, full frame, in <render>.layers/ with a manifest <render>.layers.json (render.py --layers: Captioned, Karaoke, Titled, Emphasis, KineticType); the delivered file is still the composite |
 | `--aspect` | string: source / 16:9 / 9:16 / 1:1 / 4:5 / 4:3 |  | output shape (default: the shape the --platform template delivers, else the source's) |
 | `--width` | integer |  | output width in px |
 | `--fit` | string: blur / contain / cover |  | blur (default when the shape changes), contain or cover |
 | `--font-file` | string |  | caption font file |
 
---json result (besides `status`, `dry_run`, `output`): `timeline` (str), `render` (str), `deliverable` (str|null), `look` (str|null), `verified` (bool), `warnings` (list[str]), `steps` (list[{step, status, output, command}])
+--json result (besides `status`, `dry_run`, `output`): `timeline` (str), `render` (str), `deliverable` (str|null), `look` (str|null), `layers` (null|{manifest, files} (--layers: the layers@1 manifest and the ProRes 4444 files)), `verified` (bool), `warnings` (list[str]), `steps` (list[{step, status, output, command}])
 
 --dry-run --json result (besides `status`, `dry_run`, `output`): `steps` (list[{step, status, output, command}])
 
