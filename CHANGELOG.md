@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.20.0 — 2026-11-29
+
+_Automated release: version and notes from what was merged since the previous tag._
+
+### Added
+
+- pipeline.py --words / --emphasis / --emphasis-auto (#42)
+
+
 ## 0.19.1 — 2026-11-29
 
 _Automated release: version and notes from what was merged since the previous tag._
