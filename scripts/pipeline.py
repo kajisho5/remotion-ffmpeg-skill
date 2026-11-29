@@ -7,6 +7,7 @@ Examples:
   python3 pipeline.py talk.mp4 --project ./motion --comp Jumpcut --captions talk.srt --platform youtube
   python3 pipeline.py clip.mp4 --project ./motion --comp PeakPulse --platform reels --out-dir out/
   python3 pipeline.py talk.mp4 --project ./motion --comp Captioned --captions talk.srt   # no delivery step
+  python3 pipeline.py talk.mp4 --project ./motion --comp Emphasis --words talk.transcript.json --emphasis-auto numbers,names
   python3 pipeline.py --blank 15 --size 1080x1920 --music bgm.wav --project ./motion --comp PeakPulse   # no footage
 """
 import argparse
@@ -30,6 +31,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--project", required=True, help="Remotion project folder made by init.py")
     p.add_argument("--comp", required=True, help=f"composition id ({', '.join(BUILTIN_COMPOSITIONS)}, or yours)")
     p.add_argument("--captions", help="SRT / WebVTT / JSON cues for the timeline")
+    p.add_argument("--words", help="word timings (analyze.py --words): a transcription-skill transcript or whisper JSON "
+                                    "with word timestamps; without --captions the cues are grouped from these words")
+    p.add_argument("--emphasis", metavar="FILE",
+                   help="words to emphasise in the Emphasis composition (analyze.py --emphasis): a JSON list of words "
+                        "or {text, at?, style?}, each a whole, timed word of a caption cue; needs --words")
+    p.add_argument("--emphasis-auto", metavar="KINDS",
+                   help="with --words: also emphasise the captions' own numbers and/or names (analyze.py "
+                        "--emphasis-auto; comma-separated: numbers, names)")
     p.add_argument("--chapters", metavar="FILE|source",
                    help="chapters (`TIME TITLE` per line, or `source`): cards in Titled and, with --platform, chapter "
                         "markers in the deliverable")
@@ -116,6 +125,8 @@ def main() -> None:
     an_args += ["--joined", str(out_dir / f"{stem}.mp4")] if len(inputs) > 1 else []
     an_args += (["--captions", a.captions] if a.captions else []) + (["--beats"] if a.beats else [])
     an_args += ["--chapters", a.chapters] if a.chapters else []
+    an_args += [x for flag, v in (("--words", a.words), ("--emphasis", a.emphasis),
+                                  ("--emphasis-auto", a.emphasis_auto)) if v is not None for x in (flag, v)]
     an_args += ["--conform", "--conformed", str(out_dir / f"{stem}_conformed.mp4")] if a.conform else []
     analysis = step("measure", "analyze", an_args, steps)
     if STATE.dry_run and not tl.exists():
