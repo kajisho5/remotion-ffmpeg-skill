@@ -1,5 +1,6 @@
 """Unit tests that need no ffmpeg, Node or ffmpeg-skill: python3 -m unittest discover -s tests"""
 import argparse
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -810,3 +811,44 @@ class Conform(unittest.TestCase):
         for _, _, args in analyze.conform_plan(src, v, ["vfr", "hdr"], out, tmp, None):
             self.assertNotEqual(args[0], str(out))   # the original is only ever read
 
+
+FAKE_JOIN = """import json, sys
+a = sys.argv[1:]
+if "--duration" in a and a[a.index("--transition") + 1] == "none":   # ffmpeg-skill 4.26+
+    print(json.dumps({"status": "failed", "kind": "input", "error": "INVALID_INPUT: --duration is a transition's length, and this join has none"}))
+    sys.exit(2)
+print(json.dumps({"status": "completed", "argv": a}))
+"""
+
+
+class JoinArgs(unittest.TestCase):
+    """--duration is a transition's length: ffmpeg-skill 4.26+ refuses it with --transition none."""
+    clips = [Path("a.mp4"), Path("b.mp4")]
+
+    def test_duration_only_with_a_transition(self):
+        none = analyze.build_join_args(self.clips, Path("j.mp4"), "none", 0.5, False)
+        self.assertNotIn("--duration", none)
+        self.assertEqual(none, ["a.mp4", "b.mp4", "-o", "j.mp4", "--transition", "none"])
+        fade = analyze.build_join_args(self.clips, Path("j.mp4"), "fade", 0.8, True)
+        self.assertEqual(fade[fade.index("--duration") + 1], "0.8")
+        self.assertEqual(fade[-1], "--overwrite")
+
+    def test_a_fake_engine_that_refuses_duration_without_a_transition(self):
+        d = tmp_dir(self, "rfs-fakejoin-")
+        (d / "scripts").mkdir()
+        for name in ("probe", "check"):
+            (d / "scripts" / f"{name}.py").write_text("", encoding="utf-8")
+        (d / "scripts" / "join.py").write_text(FAKE_JOIN, encoding="utf-8")
+        old = os.environ.get("FFMPEG_SKILL_DIR")
+        os.environ["FFMPEG_SKILL_DIR"] = str(d)
+        try:
+            for transition in ("none", "fade"):
+                with self.subTest(transition=transition):
+                    res = _common.ffskill("join", analyze.build_join_args(self.clips, Path("j.mp4"), transition, 0.5, False))
+                    self.assertEqual(res["status"], "completed")
+                    self.assertEqual("--duration" in res["argv"], transition != "none")
+        finally:
+            if old is None:
+                os.environ.pop("FFMPEG_SKILL_DIR", None)
+            else:
+                os.environ["FFMPEG_SKILL_DIR"] = old
