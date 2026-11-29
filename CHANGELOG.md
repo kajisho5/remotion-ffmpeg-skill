@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.19.1 — 2026-11-29
+
+_Automated release: version and notes from what was merged since the previous tag._
+
+### Fixed
+
+- pass join.py --duration only with a real transition (#44)
+
+
 ## 0.19.0 — 2026-11-28
 
 _Automated release: version and notes from what was merged since the previous tag._
