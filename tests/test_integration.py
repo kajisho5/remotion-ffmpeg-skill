@@ -2,6 +2,7 @@
 skipped otherwise. Set RFS_PROJECT to an installed Remotion project (init.py --install) to also run
 real renders -- slow (a Chromium render per composition), so off by default."""
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -974,10 +975,16 @@ class StylesAndLayers(unittest.TestCase):
             self.assertEqual(framemd5(Path(a_)), framemd5(Path(b_)))
 
         def manifest(path, root):
-            text = Path(path).read_text(encoding="utf-8")
-            # a Windows path is stored JSON-escaped (D:\\a\\...), so replace both spellings
-            text = text.replace(json.dumps(str(root))[1:-1], "ROOT").replace(str(root), "ROOT")
-            return json.loads(text)
+            # paths are compared relative to the out directory, whatever the platform spells them like (D:\\a\\..., D:/a/..., a short 8.3 name)
+            def rel(v):
+                if isinstance(v, str):
+                    return re.sub(r"^.*?" + re.escape(root.name) + r"[\\/]", "ROOT/", v).replace("\\", "/")
+                if isinstance(v, list):
+                    return [rel(x) for x in v]
+                if isinstance(v, dict):
+                    return {k: rel(x) for k, x in v.items()}
+                return v
+            return rel(json.loads(Path(path).read_text(encoding="utf-8")))
         self.assertEqual(manifest(res["layers"]["manifest"], out), manifest(r3["layers"]["manifest"], hand))
         # without --layers the result says so and writes no layer files
         out2 = self.tmp / "pl_plain"
