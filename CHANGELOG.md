@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0 — 2026-11-29
+
+_Automated release: version and notes from what was merged since the previous tag._
+
+### Added
+
+- pipeline.py --layers (#43)
+
+
 ## 0.20.0 — 2026-11-29
 
 _Automated release: version and notes from what was merged since the previous tag._
