@@ -192,6 +192,9 @@ analyze -> render -> deliver in one call, stopping at the first failed step.
 | `--project (required)` | string |  | Remotion project folder made by init.py |
 | `--comp (required)` | string |  | composition id (Captioned, Jumpcut, PeakPulse, Titled, Highlights, BeatMontage, Karaoke, Pip, Emphasis, KineticType, Visualizer, ThreeScene, or yours) |
 | `--captions` | string |  | SRT / WebVTT / JSON cues for the timeline |
+| `--words` | string |  | word timings (analyze.py --words): a transcription-skill transcript or whisper JSON with word timestamps; without --captions the cues are grouped from these words |
+| `--emphasis` | string |  | words to emphasise in the Emphasis composition (analyze.py --emphasis): a JSON list of words or {text, at?, style?}, each a whole, timed word of a caption cue; needs --words |
+| `--emphasis-auto` | string |  | with --words: also emphasise the captions' own numbers and/or names (analyze.py --emphasis-auto; comma-separated: numbers, names) |
 | `--chapters` | string |  | chapters (`TIME TITLE` per line, or `source`): cards in Titled and, with --platform, chapter markers in the deliverable |
 | `--options` | string |  | JSON options file passed to the composition |
 | `--brand` | string |  | ffmpeg-skill brand.json: the look of the graphics and, on delivery, the logo |
