@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.21.1 — 2026-11-30
+
+_Automated release: version and notes from what was merged since the previous tag._
+
+### Fixed
+
+- build(deps): bump three and @types/three in /templates/remotion-project (#41)
+- build(deps): bump the remotion group across 1 directory with 4 updates (#40)
+
+
 ## 0.21.0 — 2026-11-29
 
 _Automated release: version and notes from what was merged since the previous tag._
