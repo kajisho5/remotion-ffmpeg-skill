@@ -127,23 +127,18 @@ jobs:
           git push origin "$V"
           gh release create "$V" --title "$V" --notes-file release-notes.md
 
+      # npm trusted publishing (OIDC, `id-token: write`) needs npm 11.5.1+: Node 24 bundles it.
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           registry-url: "https://registry.npmjs.org"
 
       - name: Publish to npm (when this version is not on npm yet)
         shell: bash
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           V="${{ steps.v.outputs.version }}"
           if npm view "remotion-ffmpeg-skill@$V" version >/dev/null 2>&1; then
             echo "remotion-ffmpeg-skill@$V is already on npm"
-            exit 0
-          fi
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::notice::NPM_TOKEN secret is not set: skipped npm publish (GitHub Release was made)"
             exit 0
           fi
           # npm keeps a fresh publish "staged" for a few minutes, during which `npm view` does not see it yet:
